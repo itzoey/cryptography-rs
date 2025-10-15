@@ -12,16 +12,21 @@ repository = "https://github.com/indygreg/cryptography-rs.git"
 readme = "README.md"
 
 [features]
+default = [ "ring" ]
 test = []
+fips = [ "aws-lc-rs", "aws-lc-rs?/fips" ]
+aws-lc-rs = [ "dep:aws-lc-rs" ]
+ring = [ "dep:ring" ]
 
 [dependencies]
+aws-lc-rs = { version = "1.14", default-features = false, optional = true }
 bcder = "0.7.4"
 bytes = "1.8.0"
 chrono = { version = "0.4.38", default-features = false, features = ["clock"] }
 der = { version = "0.7.9", features = ["alloc", "zeroize"] }
 hex = "0.4.3"
 pem = "3.0.4"
-ring = "0.17.8"
+ring = { version = "0.17.8", optional = true }
 signature = { version = "2.2.0", features = ["std"] }
 spki = { version = "0.7.3", features = ["alloc"] }
 thiserror = "2.0.15"

@@ -174,6 +174,9 @@ impl Attributes {
 mod test {
     use {super::*, bcder::Mode};
 
+    #[cfg(feature = "aws-lc-rs")]
+    use aws_lc_rs as ring;
+
     #[test]
     fn parse_generated_cert() {
         let rng = ring::rand::SystemRandom::new();
@@ -184,10 +187,18 @@ mod test {
         )
         .unwrap();
 
+        #[cfg(all(feature = "ring", not(feature = "aws-lc-rs")))]
         ring::signature::EcdsaKeyPair::from_pkcs8(
             &ring::signature::ECDSA_P256_SHA256_ASN1_SIGNING,
             doc.as_ref(),
             &ring::rand::SystemRandom::new(),
+        )
+        .unwrap();
+
+        #[cfg(feature = "aws-lc-rs")]
+        ring::signature::EcdsaKeyPair::from_pkcs8(
+            &ring::signature::ECDSA_P256_SHA256_ASN1_SIGNING,
+            doc.as_ref(),
         )
         .unwrap();
 

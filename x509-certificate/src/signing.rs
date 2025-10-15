@@ -10,14 +10,20 @@ use {
     bcder::decode::Constructed,
     bytes::Bytes,
     der::SecretDocument,
-    ring::{
-        rand::SystemRandom,
-        signature::{self as ringsig, KeyPair},
-    },
     signature::{SignatureEncoding as SignatureTrait, Signer},
     zeroize::Zeroizing,
 };
 
+#[cfg(all(feature = "ring", not(feature = "aws-lc-rs")))]
+use ring::{
+    rand::SystemRandom,
+    signature::{self as ringsig, KeyPair},
+};
+#[cfg(feature = "aws-lc-rs")]
+use aws_lc_rs::{
+    rand::SystemRandom,
+    signature::{self as ringsig, KeyPair},
+};
 /// Signifies that an entity is capable of producing cryptographic signatures.
 pub trait Sign {
     /// Create a cyrptographic signature over a message.
@@ -140,12 +146,16 @@ impl Signer<Signature> for InMemorySigningKeyPair {
     fn try_sign(&self, msg: &[u8]) -> Result<Signature, signature::Error> {
         match self {
             Self::Rsa(kp) => {
-                let mut signature = vec![0; kp.ring_pair.public().modulus_len()];
+                #[cfg(all(feature = "ring", not(feature = "aws-lc-rs")))]
+                let modulus_len = kp.ring_pair.public().modulus_len();
+                #[cfg(feature = "aws-lc-rs")]
+                let modulus_len = kp.ring_pair.public_modulus_len();
+                let mut signature = vec![0; modulus_len];
 
                 kp.ring_pair
                     .sign(
                         &ringsig::RSA_PKCS1_SHA256,
-                        &ring::rand::SystemRandom::new(),
+                        &SystemRandom::new(),
                         msg,
                         &mut signature,
                     )
@@ -156,7 +166,7 @@ impl Signer<Signature> for InMemorySigningKeyPair {
             Self::Ecdsa(kp) => {
                 let signature = kp
                     .ring_pair
-                    .sign(&ring::rand::SystemRandom::new(), msg)
+                    .sign(&SystemRandom::new(), msg)
                     .map_err(|_| signature::Error::new())?;
 
                 Ok(Signature::from(signature.as_ref().to_vec()))
@@ -269,10 +279,16 @@ impl InMemorySigningKeyPair {
                 })))
             }
             KeyAlgorithm::Ecdsa(curve) => {
+                #[cfg(all(feature = "ring", not(feature = "aws-lc-rs")))]
                 let pair = ringsig::EcdsaKeyPair::from_pkcs8(
                     curve.into(),
                     data.as_ref(),
                     &SystemRandom::new(),
+                )?;
+                #[cfg(feature = "aws-lc-rs")]
+                let pair = ringsig::EcdsaKeyPair::from_pkcs8(
+                    curve.into(),
+                    data.as_ref(),
                 )?;
 
                 Ok(Self::Ecdsa(Box::new(EcdsaKeyPair {
@@ -376,7 +392,7 @@ mod test {
 
     #[test]
     fn signing_key_from_ecdsa_pkcs8() {
-        let rng = ring::rand::SystemRandom::new();
+        let rng = SystemRandom::new();
 
         for alg in &[
             &ringsig::ECDSA_P256_SHA256_ASN1_SIGNING,
@@ -424,7 +440,7 @@ mod test {
 
     #[test]
     fn signing_key_from_ed25519_pkcs8() {
-        let rng = ring::rand::SystemRandom::new();
+        let rng = SystemRandom::new();
 
         let doc = ringsig::Ed25519KeyPair::generate_pkcs8(&rng).unwrap();
 

@@ -11,10 +11,14 @@ use {
         X509CertificateError as Error,
     },
     bcder::{encode::Values, ConstOid, OctetString, Oid},
-    ring::{digest, signature},
     spki::ObjectIdentifier,
     std::fmt::{Display, Formatter},
 };
+
+#[cfg(all(feature = "ring", not(feature = "aws-lc-rs")))]
+use ring::{digest, signature};
+#[cfg(feature = "aws-lc-rs")]
+use aws_lc_rs::{digest, signature};
 
 /// SHA-1 digest algorithm.
 ///

@@ -155,8 +155,16 @@ impl From<der::Error> for X509CertificateError {
     }
 }
 
+#[cfg(all(feature = "ring", not(feature = "aws-lc-rs")))]
 impl From<ring::error::KeyRejected> for X509CertificateError {
     fn from(e: ring::error::KeyRejected) -> Self {
+        Self::PrivateKeyRejected(e.to_string())
+    }
+}
+
+#[cfg(feature = "aws-lc-rs")]
+impl From<aws_lc_rs::error::KeyRejected> for X509CertificateError {
+    fn from(e: aws_lc_rs::error::KeyRejected) -> Self {
         Self::PrivateKeyRejected(e.to_string())
     }
 }

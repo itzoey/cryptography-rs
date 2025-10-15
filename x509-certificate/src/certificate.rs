@@ -20,7 +20,6 @@ use {
     bytes::Bytes,
     chrono::{DateTime, Duration, Utc},
     der::{Decode, Document},
-    ring::signature as ringsig,
     signature::Signer,
     spki::EncodePublicKey,
     std::{
@@ -31,6 +30,16 @@ use {
         io::Write,
         ops::{Deref, DerefMut},
     },
+};
+#[cfg(all(feature = "ring", not(feature = "aws-lc-rs")))]
+use {
+    ring::signature as ringsig,
+    ring::digest::Digest,
+};
+#[cfg(feature = "aws-lc-rs")]
+use {
+    aws_lc_rs::signature as ringsig,
+    aws_lc_rs::digest::Digest,
 };
 
 /// Key Usage extension.
@@ -323,7 +332,7 @@ impl X509Certificate {
     pub fn fingerprint(
         &self,
         algorithm: DigestAlgorithm,
-    ) -> Result<ring::digest::Digest, std::io::Error> {
+    ) -> Result<Digest, std::io::Error> {
         let raw = self.encode_der()?;
 
         let mut h = algorithm.digester();
@@ -333,12 +342,12 @@ impl X509Certificate {
     }
 
     /// Obtain the SHA-1 fingerprint of this certificate.
-    pub fn sha1_fingerprint(&self) -> Result<ring::digest::Digest, std::io::Error> {
+    pub fn sha1_fingerprint(&self) -> Result<Digest, std::io::Error> {
         self.fingerprint(DigestAlgorithm::Sha1)
     }
 
     /// Obtain the SHA-256 fingerprint of this certificate.
-    pub fn sha256_fingerprint(&self) -> Result<ring::digest::Digest, std::io::Error> {
+    pub fn sha256_fingerprint(&self) -> Result<Digest, std::io::Error> {
         self.fingerprint(DigestAlgorithm::Sha256)
     }
 
